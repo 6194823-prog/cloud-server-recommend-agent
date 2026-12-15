@@ -1,0 +1,12 @@
+# 统一换行符：仓库内一律 LF，工作区按平台自动转换。
+# 不加这个文件，Windows 上每次 checkout 都会把大量文件标记成"已修改"。
+* text=auto eol=lf
+
+# 样本页是抓取下来的 HTML，原样保存，不做换行转换
+*.html -text
+
+# 二进制资源
+*.png binary
+*.jpg binary
+*.pdf binary
+*.sqlite3 binary

@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cloud-server-recommend-agent"
+version = "0.1.0"
+description = "Cloud Server Recommendation Agent：从云厂商官方公开页面核价并给出推荐，结论可回溯到页面原文与截图"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "cloud-server-recommend-agent contributors" }]
+keywords = ["cloud", "cost", "procurement", "evidence", "agent", "llm"]
+classifiers = [
+    "Programming Language :: Python :: 3.11",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+# 运行依赖与 requirements.txt 保持一致；可选的浏览器依赖单独放 extra。
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "httpx>=0.27",
+    "openai>=1.40",
+    "pydantic>=2.7",
+    "PyYAML>=6.0",
+    "beautifulsoup4>=4.12",
+    "reportlab>=4.0",
+]
+
+[project.optional-dependencies]
+browser = ["playwright>=1.44"]
+# 多 worker 部署需要 Redis 存任务状态；单进程可不装
+redis = ["redis>=5.0"]
+dev = ["playwright>=1.44", "redis>=5.0"]
+
+[project.scripts]
+cloud-server-agent = "cloud_advisor.cli:main"
+
+# 发布时在这里填上你自己的仓库地址，例如：
+# [project.urls]
+# Homepage = "https://github.com/<你的账号>/cloud-server-recommend-agent"
+
+[tool.setuptools]
+packages = ["cloud_advisor"]
+
+# 样本页与配置一起打包，否则 `cloud-server-agent research --fixture` 在安装后找不到文件。
+[tool.setuptools.package-data]
+cloud_advisor = ["fixtures/*.html"]

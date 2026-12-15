@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud Server Recommendation Agent</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1a1a1a; --muted: #6b7280; --line: #e5e7eb;
+    --brand: #0f766e; --brand-soft: #ccfbf1; --warn: #b91c1c; --warn-soft: #fef2f2;
+    --card: #fafafa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --fg: #e8e8e8; --muted: #9ca3af; --line: #2a2f3a;
+      --brand: #2dd4bf; --brand-soft: #134e4a; --warn: #f87171; --warn-soft: #3f1d1d;
+      --card: #171a21;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    display: flex; flex-direction: column; height: 100vh;
+  }
+  header {
+    padding: 14px 20px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  header .tag {
+    font-size: 11.5px; color: var(--muted); border: 1px solid var(--line);
+    padding: 2px 8px; border-radius: 999px;
+  }
+  #log { flex: 1; overflow-y: auto; padding: 24px 20px 8px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+
+  .msg { margin-bottom: 22px; }
+  .user { display: flex; justify-content: flex-end; }
+  .user .bubble {
+    background: var(--brand); color: #fff; padding: 10px 14px;
+    border-radius: 14px 14px 4px 14px; max-width: 78%; white-space: pre-wrap;
+  }
+  .bot .bubble {
+    background: var(--card); border: 1px solid var(--line);
+    padding: 14px 16px; border-radius: 14px 14px 14px 4px;
+  }
+
+  .progress { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .progress .bar {
+    height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; margin-bottom: 8px;
+  }
+  .progress .bar i {
+    display: block; height: 100%; width: 30%; background: var(--brand);
+    animation: slide 1.4s ease-in-out infinite;
+  }
+  @keyframes slide { 0%{margin-left:-30%} 100%{margin-left:100%} }
+
+  h2.sec { font-size: 14px; margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h2.sec:first-child { margin-top: 0; }
+  .summary { margin: 0 0 14px; }
+
+  .rec { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .rec .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .role { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--muted); }
+  .badge.danger { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+  .rec .title { font-weight: 600; font-size: 14px; }
+  .rec p { margin: 8px 0 0; font-size: 13.5px; color: var(--fg); opacity: .92; }
+  .rec a { font-size: 12.5px; color: var(--brand); word-break: break-all; }
+
+  .warnbox { border-left: 4px solid var(--warn); background: var(--warn-soft); padding: 12px 14px; border-radius: 8px; margin: 14px 0; }
+  .warnbox h3 { font-size: 13.5px; margin: 0 0 8px; color: var(--warn); }
+  .warnbox ul { margin: 0; padding-left: 18px; font-size: 13px; }
+  .warnbox li { margin: 5px 0; }
+
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--card); font-weight: 600; white-space: nowrap; }
+  tr.hidden { display: none; }
+
+  details { margin-top: 10px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--brand); outline: none; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+  .shots figure { margin: 0; }
+  .shots img { width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; cursor: zoom-in; }
+  .shots figcaption { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+  .hint { font-size: 13px; color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 60px 20px; }
+  .empty h2 { font-size: 17px; color: var(--fg); margin: 0 0 8px; }
+  .examples { display: flex; flex-direction: column; gap: 8px; max-width: 560px; margin: 20px auto 0; }
+  .examples button {
+    text-align: left; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--fg); font-size: 13.5px; cursor: pointer;
+  }
+  .examples button:hover { border-color: var(--brand); }
+
+  footer { border-top: 1px solid var(--line); padding: 12px 20px 16px; }
+  .composer { max-width: 860px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; }
+  textarea {
+    flex: 1; resize: none; padding: 11px 14px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+    font: inherit; max-height: 140px; outline: none;
+  }
+  textarea:focus { border-color: var(--brand); }
+  button.send {
+    padding: 11px 20px; border-radius: 12px; border: none; background: var(--brand);
+    color: #fff; font-weight: 600; cursor: pointer; font-size: 14px;
+  }
+  button.send:disabled { opacity: .45; cursor: not-allowed; }
+  .meta { font-size: 11.5px; color: var(--muted); max-width: 860px; margin: 8px auto 0; }
+
+  /* 澄清提问卡片：先复述理解、再给痛点、最后给可点选项 */
+  .clarify { margin-top: 4px; }
+  .clarify .item { margin: 12px 0 0; }
+  .clarify .q { font-size: 13.5px; font-weight: 600; margin: 0 0 7px; }
+  .clarify .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .clarify .chip {
+    padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--fg); font-size: 12.5px; cursor: pointer;
+  }
+  .clarify .chip:hover { border-color: var(--brand); color: var(--brand); }
+  .clarify .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .clarify .actions { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .clarify button.go {
+    padding: 8px 16px; border-radius: 10px; border: none; background: var(--brand);
+    color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .clarify button.go:disabled { opacity: .5; cursor: not-allowed; }
+  .clarify .note { font-size: 12px; color: var(--muted); }
+
+  #overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none;
+    align-items: center; justify-content: center; z-index: 99; padding: 20px;
+  }
+  #overlay img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Cloud Server Recommendation Agent</h1>
+  <span class="tag">结论可回溯到官方公开页面</span>
+</header>
+
+<div id="log">
+  <div class="wrap" id="stream">
+    <div class="empty" id="welcome">
+      <h2>说说你的需求，我来比价</h2>
+      <p class="hint">价格全部来自云厂商官方公开页面，每条结论都能点开截图核对。<br>需登录才能看到最终价的，我会明确告诉你，而不是猜一个数。</p>
+      <div class="examples">
+        <button data-q="企业内部自建 OA 与工单系统，50 人使用，2核4G，中国大陆，预算 5000 元/年以内，要求稳定可备份">企业内部 OA，50 人用，2核4G，预算 5000 元/年</button>
+        <button data-q="小游戏后端，初期 100 人同时在线，2核4G，预算 150 元/月以内">小游戏后端，100 人在线，预算 150 元/月</button>
+        <button data-q="个人建站，2核2G，预算 60 元/月以内，越便宜越好">个人建站，2核2G，预算 60 元/月</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="composer">
+    <textarea id="q" rows="1" placeholder="例如：2核4G，预算 150 元/月，要能跑数据库"></textarea>
+    <button class="send" id="send">开始研究</button>
+  </div>
+  <div class="meta">不保存账号密码，不绕过登录与验证码，不代下单。公开标价不等于你的最终结算价。</div>
+</footer>
+
+<div id="overlay"><img id="zoom" alt=""></div>
+
+<script>
+const log = document.getElementById('stream');
+const qEl = document.getElementById('q');
+const sendBtn = document.getElementById('send');
+const welcome = document.getElementById('welcome');
+let busy = false;
+// 保留上一轮结果：追问时直接基于它回答，不重新联网抓一遍。
+// 这样既快，也保证"追问不会引出新的、未经核验的数字"。
+let lastResult = null;
+let lastQuery = '';
+
+const FOLLOWUP_HINT = /为什么|为啥|理由|哪个|哪家|多少|怎么|对比|区别|便宜|贵|截图|证据|告知|风险|登录|带宽|配置|参数|剔除|排除|下一步|更精确/;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = (v, unit = '') => (v === null || v === undefined) ? '未确认' : `${(+v).toFixed(2).replace(/\.00$/, '')}${unit}`;
+
+qEl.addEventListener('input', () => {
+  qEl.style.height = 'auto';
+  qEl.style.height = Math.min(qEl.scrollHeight, 140) + 'px';
+});
+qEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); start(); }
+});
+sendBtn.addEventListener('click', start);
+document.querySelectorAll('.examples button').forEach(b => {
+  b.addEventListener('click', () => { qEl.value = b.dataset.q; start(); });
+});
+
+function addUser(text) {
+  const d = document.createElement('div');
+  d.className = 'msg user';
+  d.innerHTML = `<div class="bubble">${esc(text)}</div>`;
+  log.appendChild(d);
+  scrollBottom();
+}
+
+function addBot() {
+  const d = document.createElement('div');
+  d.className = 'msg bot';
+  d.innerHTML = `<div class="bubble"><div class="progress"><div class="bar"><i></i></div><div class="ptext">正在准备…</div></div></div>`;
+  log.appendChild(d);
+  scrollBottom();
+  return d.querySelector('.bubble');
+}
+
+function scrollBottom() { log.scrollTop = log.scrollHeight; }
+
+function setProgress(bubble, text) {
+  const p = bubble.querySelector('.progress');
+  if (p) p.querySelector('.ptext').textContent = text;
+  scrollBottom();
+}
+
+let pendingClarify = null;   // {baseQuery, answers: {qid: value}, extra, payload}
+
+async function start() {
+  const query = qEl.value.trim();
+  if (!query || busy) return;
+
+  // 澄清卡片还开着时，输入框里的文字视为"补充说明"，合并后直接开始研究。
+  if (pendingClarify) {
+    pendingClarify.extra = query;
+    qEl.value = ''; qEl.style.height = 'auto';
+    await runResearch(composeClarifiedQuery());
+    return;
+  }
+
+  // 有上一轮结果、且这句话像是追问：直接基于已有证据作答，不重新研究。
+  // 理由：重新跑一次要几分钟，而且会把"追问"变成"新问题"，用户会觉得答非所问。
+  if (lastResult && query.length <= 40 && FOLLOWUP_HINT.test(query)) {
+    welcome.style.display = 'none';
+    addUser(query);
+    qEl.value = ''; qEl.style.height = 'auto';
+    const bubble = addBot();
+    bubble.innerHTML = answerFollowUp(query, lastResult, lastQuery);
+    scrollBottom();
+    return;
+  }
+
+  // 新需求：先问清楚再研究。澄清接口纯规则、毫秒级返回。
+  busy = true; sendBtn.disabled = true;
+  welcome.style.display = 'none';
+  addUser(query);
+  qEl.value = ''; qEl.style.height = 'auto';
+  const bubble = addBot();
+  try {
+    const resp = await fetch('/v1/clarify', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({query})
+    });
+    if (!resp.ok) throw new Error('澄清接口失败：HTTP ' + resp.status);
+    const data = await resp.json();
+    pendingClarify = {baseQuery: query, answers: {}, extra: '', payload: data};
+    bubble.innerHTML = renderClarify(data);
+    bindClarify(bubble);
+  } catch (err) {
+    // 澄清失败就退回老路：直接研究，不让流程死在这里
+    pendingClarify = null;
+    try {
+      await submitResearch(bubble, query);
+    } catch (err2) {
+      bubble.innerHTML = `<div class="warnbox"><h3>出错了</h3><ul><li>${esc(err2.message)}</li></ul></div>`;
+    }
+  } finally {
+    busy = false; sendBtn.disabled = false;
+    scrollBottom();
+  }
+}
+
+function composeClarifiedQuery() {
+  if (!pendingClarify) return '';
+  const picked = Object.values(pendingClarify.answers).filter(Boolean);
+  const parts = [pendingClarify.baseQuery, ...picked];
+  if (pendingClarify.extra) parts.push(pendingClarify.extra.trim());
+  return parts.join('；');
+}
+
+function renderClarify(d) {
+  const out = ['<div class="clarify">'];
+  out.push('<p class="hint" style="margin:0 0 8px">先确认几件事，点选即可，不用重新打字。</p>');
+  if ((d.understanding || []).length) {
+    out.push('<div class="rec" style="margin-bottom:6px"><div class="head"><span class="role">我理解到</span></div><ul style="margin:8px 0 0;padding-left:18px;font-size:13px">' +
+      d.understanding.map(x => `<li>${esc(x)}</li>`).join('') + '</ul></div>');
+  }
+  if ((d.pain_points || []).length) {
+    out.push('<div class="warnbox" style="margin:10px 0"><h3>这类需求常踩的坑</h3><ul>' +
+      d.pain_points.map(x => `<li>${esc(x)}</li>`).join('') + '</ul></div>');
+  }
+  (d.questions || []).forEach(q => {
+    out.push(`<div class="item" data-qid="${esc(q.id)}">`);
+    out.push(`<p class="q">${esc(q.question)}</p><div class="chips">`);
+    (q.options || []).forEach(o => {
+      out.push(`<button type="button" class="chip" data-qid="${esc(q.id)}" data-value="${esc(o.value)}">${esc(o.label)}</button>`);
+    });
+    out.push('</div></div>');
+  });
+  out.push('<div class="actions"><button type="button" class="go" id="goResearch">开始比价</button>' +
+    '<span class="note">想补充别的？直接在最下面输入框打字点发送，会一起带进研究。</span></div></div>');
+  return out.join('');
+}
+
+function bindClarify(bubble) {
+  bubble.querySelectorAll('.chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const qid = btn.dataset.qid;
+      const group = bubble.querySelector(`.item[data-qid="${CSS.escape(qid)}"]`);
+      if (!group) return;
+      const wasOn = btn.classList.contains('on');
+      group.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+      if (wasOn) {
+        delete pendingClarify.answers[qid];
+      } else {
+        btn.classList.add('on');
+        pendingClarify.answers[qid] = btn.dataset.value;
+      }
+    });
+  });
+  const go = bubble.querySelector('#goResearch');
+  if (go) go.addEventListener('click', () => runResearch(composeClarifiedQuery()));
+}
+
+async function runResearch(mergedQuery) {
+  if (!mergedQuery || busy) return;
+  pendingClarify = null;
+  busy = true; sendBtn.disabled = true;
+  const bubble = addBot();
+  try {
+    await submitResearch(bubble, mergedQuery);
+  } catch (err) {
+    bubble.innerHTML = `<div class="warnbox"><h3>出错了</h3><ul><li>${esc(err.message)}</li></ul></div>`;
+  } finally {
+    busy = false; sendBtn.disabled = false;
+    scrollBottom();
+  }
+}
+
+async function submitResearch(bubble, query) {
+  const resp = await fetch('/v1/research', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({query, use_llm: true})
+  });
+  if (!resp.ok) throw new Error('提交失败：HTTP ' + resp.status);
+  const job = await resp.json();
+  await watch(job.stream_url, bubble, query);
+}
+
+function watch(url, bubble, query) {
+  return new Promise((resolve) => {
+    const es = new EventSource(url);
+    es.addEventListener('progress', ev => {
+      const d = JSON.parse(ev.data);
+      setProgress(bubble, d.message || '处理中…');
+    });
+    es.addEventListener('final', ev => {
+      es.close();
+      const d = JSON.parse(ev.data);
+      if (d.status === 'failed') {
+        bubble.innerHTML = `<div class="warnbox"><h3>研究失败</h3><ul><li>${esc(d.error)}</li></ul></div>`;
+      } else {
+        lastResult = d.result;
+        lastQuery = query;
+        bubble.innerHTML = render(d.result);
+      }
+      resolve();
+    });
+    es.onerror = () => {
+      es.close();
+      bubble.innerHTML = `<div class="warnbox"><h3>连接中断</h3><ul><li>研究可能仍在后台进行，可稍后重试。</li></ul></div>`;
+      resolve();
+    };
+  });
+}
+
+/* ---------------- 追问：只作答已核验的数据，不引入新事实 ---------------- */
+
+function answerFollowUp(q, r, prevQuery) {
+  const plans = r.comparison || [];
+  const recs = r.recommendations || [];
+  const notices = (r.notices || []).filter(n => n.must_display);
+  const byId = new Map(plans.map(p => [p.plan_id, p]));
+  const head = `<p class="hint" style="margin:0 0 12px">基于上一轮结果回答（未重新抓取，数字与上次一致）</p>`;
+
+  // 为什么 / 理由
+  if (/为什么|为啥|理由|依据/.test(q) && recs.length) {
+    const body = recs.map(rec => {
+      const p = byId.get(rec.plan_id);
+      const price = p ? `月均 ${num(p.monthly_cost_cny, ' 元')}` : '';
+      return `<div class="rec"><div class="head"><span class="role">${esc(rec.role || '')}</span>
+        <span class="title">${esc(rec.headline || '')}</span></div>
+        ${rec.explanation ? `<p>${esc(rec.explanation)}</p>` : ''}
+        ${price ? `<p class="hint">${esc(price)}</p>` : ''}</div>`;
+    }).join('');
+    return head + '<h2 class="sec">推荐理由</h2>' + body;
+  }
+
+  // 最便宜 / 哪个便宜
+  if (/便宜|最低|最省|哪个.*划算/.test(q) && plans.length) {
+    const sorted = [...plans]
+      .filter(p => p.monthly_cost_cny != null)
+      .sort((a, b) => a.monthly_cost_cny - b.monthly_cost_cny)
+      .slice(0, 3);
+    if (sorted.length) {
+      return head + '<h2 class="sec">月均成本最低的三个</h2><ol style="font-size:13.5px;padding-left:20px">' +
+        sorted.map(p => `<li><b>${esc(p.provider_display_name)}</b> ${esc(p.product_name)} ${esc(p.sku_id)}
+          — ${num(p.monthly_cost_cny, ' 元/月')}${p.login_required ? '（需登录核验最终价）' : ''}</li>`).join('') +
+        '</ol><p class="hint" style="margin-top:10px">注意：最便宜不等于最合适，还要看规格是否满足你的约束。</p>';
+    }
+  }
+
+  // 告知 / 风险 / 登录
+  if (/告知|风险|注意|登录|确认/.test(q)) {
+    if (!notices.length) return head + '<p>本次没有任何需登录或未确认的告知项，所有价格均来自公开页面。</p>';
+    return head + `<div class="warnbox"><h3>需要你自行确认的事项（${notices.length} 条）</h3><ul>` +
+      notices.map(n => `<li>${esc(n.message)}${n.official_action_url ? `　<a href="${esc(n.official_action_url)}" target="_blank" rel="nofollow noopener">去核验 →</a>` : ''}</li>`).join('') +
+      '</ul></div>';
+  }
+
+  // 带宽 / 配置 / 参数
+  if (/带宽|配置|参数|规格|内存|磁盘/.test(q) && plans.length) {
+    return head + '<h2 class="sec">规格明细（推荐位）</h2><div class="tablewrap"><table><tbody>' +
+      recs.map(rec => {
+        const p = byId.get(rec.plan_id);
+        if (!p) return '';
+        return `<tr><td>${esc(p.provider_display_name)}<br><span class="hint">${esc(p.product_name)}</span></td>
+          <td>${p.cpu ?? '—'}核 / ${p.memory_gb ?? '—'}G<br>
+          系统盘 ${num(p.system_disk_gb, 'GB')}　带宽 ${p.bandwidth_mbps ? num(p.bandwidth_mbps, 'Mbps') : '未确认'}</td></tr>`;
+      }).join('') + '</tbody></table></div>';
+  }
+
+  // 剔除 / 排除
+  if (/剔除|排除|为什么没有|不推荐/.test(q)) {
+    const excl = r.excluded || [];
+    if (!excl.length) return head + '<p>本次没有被剔除的套餐。</p>';
+    return head + `<h2 class="sec">被排除的 ${excl.length} 个套餐</h2><ul style="font-size:13px;padding-left:18px">` +
+      excl.slice(0, 30).map(e => `<li>${esc(e.headline || e.plan_id)}：${esc(e.reason || '')}</li>`).join('') +
+      '</ul>';
+  }
+
+  // 截图 / 证据
+  if (/截图|证据|原文|核对/.test(q)) {
+    const evs = (r.evidence || []).slice(0, 8);
+    if (!evs.length) return head + '<p>本次没有保存截图证据。</p>';
+    return head + '<h2 class="sec">官方页面截图</h2><div class="shots">' + evs.map(e => `
+      <figure><img src="/v1/evidence/${encodeURIComponent(e.evidence_id)}/screenshot?kind=card"
+        alt="价格区域" loading="lazy" onerror="this.parentNode.style.display='none'">
+      <figcaption>${esc(e.provider_display_name || e.provider)} · ${esc(e.page_title || '')}</figcaption></figure>`).join('') +
+      '</div><p class="hint" style="margin-top:8px">点击图片可放大。这些是抓取当时的真实页面。</p>';
+  }
+
+  // 对比 / 区别
+  if (/对比|区别|哪个/.test(q) && plans.length) {
+    return head + `<p>上一轮共核验 ${plans.length} 个候选、${recs.length} 个推荐位。
+      想看具体差异可以问「最便宜的」「规格明细」或「截图证据」。</p>`;
+  }
+
+  // 兜底：列出可以问什么
+  return head + `<p>这个问题超出了上一轮已核验的数据范围。你可以问：</p>
+    <ul style="font-size:13.5px;padding-left:18px">
+      <li>为什么推荐这个？</li><li>哪个最便宜？</li>
+      <li>需要我自己确认什么？</li><li>带宽和磁盘是多少？</li>
+      <li>看官方截图</li><li>哪些被排除了？</li>
+    </ul>
+    <p class="hint" style="margin-top:10px">如果确实要换需求（比如改预算或规格），直接说新需求，我会重新研究。</p>`;
+}
+
+function render(r) {
+  if (!r) return '<div class="warnbox"><h3>没有结果</h3></div>';
+  const out = [];
+
+  // 1. 结论：先给一句话，再给卡片
+  out.push('<h2 class="sec">结论</h2>');
+  out.push(`<p class="summary">${esc(r.summary || '')}</p>`);
+
+  const plans = new Map((r.comparison || []).map(p => [p.plan_id, p]));
+  for (const rec of (r.recommendations || [])) {
+    const p = plans.get(rec.plan_id);
+    const badges = [];
+    if (p && p.login_required) badges.push('<span class="badge danger">需登录核验</span>');
+    if (p && p.verification_status === 'price_on_request') badges.push('<span class="badge">价格未确认</span>');
+    out.push(`<div class="rec">
+      <div class="head"><span class="role">${esc(rec.role || '')}</span>${badges.join('')}
+        <span class="title">${esc(rec.headline || '')}</span></div>
+      ${rec.explanation ? `<p>${esc(rec.explanation)}</p>` : ''}
+      ${p && p.purchase_url ? `<a href="${esc(p.purchase_url)}" target="_blank" rel="nofollow noopener">官方购买入口 →</a>` : ''}
+    </div>`);
+  }
+  if (!(r.recommendations || []).length) {
+    out.push('<p class="hint">本次没有满足硬约束的候选套餐，原因见下方剔除说明。</p>');
+  }
+
+  // 2. 告知：必须显眼，不可折叠
+  const must = (r.notices || []).filter(n => n.must_display);
+  if (must.length) {
+    out.push(`<div class="warnbox"><h3>须知（这些信息我没法替你确认）</h3><ul>
+      ${must.map(n => `<li>${esc(n.message)}${n.official_action_url ? `　<a href="${esc(n.official_action_url)}" target="_blank" rel="nofollow noopener">去官方核验 →</a>` : ''}</li>`).join('')}
+    </ul></div>`);
+  }
+
+  // 3. 对比表：默认 5 行，其余折叠
+  const comp = r.comparison || [];
+  if (comp.length) {
+    const row = (p, i) => `<tr class="${i >= 5 ? 'hidden more-row' : ''}">
+      <td>${esc(p.provider_display_name)}</td>
+      <td>${esc(p.product_name)} ${esc(p.sku_id)}</td>
+      <td>${p.cpu ?? '—'}核${p.memory_gb ?? '—'}G</td>
+      <td>${num(p.system_disk_gb, 'GB')}</td>
+      <td>${p.bandwidth_mbps ? num(p.bandwidth_mbps, 'Mbps') : '未确认'}</td>
+      <td>${num(p.monthly_cost_cny, ' 元/月')}</td>
+      <td>${esc(p.login_required ? '需登录核验' : '公开页已核验')}</td>
+    </tr>`;
+    out.push(`<h2 class="sec">对比表（${comp.length} 个候选）</h2>
+      <div class="tablewrap"><table><thead><tr>
+        <th>平台</th><th>产品 / 规格</th><th>CPU内存</th><th>系统盘</th><th>带宽</th><th>月均成本</th><th>核验状态</th>
+      </tr></thead><tbody>${comp.map(row).join('')}</tbody></table></div>`);
+    if (comp.length > 5) {
+      out.push(`<details><summary>展开其余 ${comp.length - 5} 个候选</summary>
+        <div class="tablewrap"><table><tbody>
+        ${comp.slice(5).map(p => `<tr>
+          <td>${esc(p.provider_display_name)}</td>
+          <td>${esc(p.product_name)} ${esc(p.sku_id)}</td>
+          <td>${p.cpu ?? '—'}核${p.memory_gb ?? '—'}G</td>
+          <td>${num(p.system_disk_gb, 'GB')}</td>
+          <td>${p.bandwidth_mbps ? num(p.bandwidth_mbps, 'Mbps') : '未确认'}</td>
+          <td>${num(p.monthly_cost_cny, ' 元/月')}</td>
+          <td>${esc(p.login_required ? '需登录核验' : '公开页已核验')}</td>
+        </tr>`).join('')}
+        </tbody></table></div></details>`);
+    }
+  }
+
+  // 4. 被剔除的（折叠）
+  const excl = r.excluded || [];
+  if (excl.length) {
+    out.push(`<details><summary>为什么有些套餐被排除（${excl.length} 条）</summary>
+      <ul style="font-size:13px;margin:10px 0 0;padding-left:18px">
+      ${excl.slice(0, 30).map(e => `<li>${esc(e.headline || e.plan_id)}：${esc(e.reason || '')}</li>`).join('')}
+      </ul></details>`);
+  }
+
+  // 5. 证据截图（折叠，默认不占版面）
+  const evs = (r.evidence || []).slice(0, 6);
+  if (evs.length) {
+    out.push(`<details><summary>官方页面截图（${(r.evidence || []).length} 条证据）</summary>
+      <div class="shots">${evs.map(e => `
+        <figure>
+          <img src="/v1/evidence/${encodeURIComponent(e.evidence_id)}/screenshot?kind=card"
+               alt="价格区域" loading="lazy"
+               onerror="this.parentNode.style.display='none'">
+          <figcaption>${esc(e.provider_display_name || e.provider)} · ${esc(e.page_title || '')}</figcaption>
+        </figure>`).join('')}
+      </div>
+      <p class="hint" style="margin-top:8px">点击图片可放大。完整整页截图与 HTML 快照可通过证据 ID 查看。</p>
+    </details>`);
+  }
+
+  // 6. 主动提醒：用户还没想到的点 + 追问
+  const pp = r.pain_points || [];
+  if (pp.length) {
+    out.push(`<h2 class="sec">你可能还没想到的点</h2>
+      <ul style="font-size:13.5px;margin:0;padding-left:18px">${pp.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`);
+  }
+  const nq = r.next_questions || [];
+  if (nq.length) {
+    out.push(`<h2 class="sec">如果想更精确</h2>
+      <ul style="font-size:13.5px;margin:0;padding-left:18px">${nq.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`);
+  }
+
+  return out.join('');
+}
+
+// 图片放大
+document.addEventListener('click', e => {
+  if (e.target.tagName === 'IMG' && e.target.closest('.shots')) {
+    document.getElementById('zoom').src = e.target.src;
+    document.getElementById('overlay').style.display = 'flex';
+  }
+});
+document.getElementById('overlay').addEventListener('click', () => {
+  document.getElementById('overlay').style.display = 'none';
+});
+</script>
+</body>
+</html>

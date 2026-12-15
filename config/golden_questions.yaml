@@ -1,0 +1,103 @@
+# 黄金问题集（设计文档 13.1）
+#
+# 用途：跑评测的固定输入。每题只写"用户会怎么问"，不写期望答案——
+# 期望答案若由实现自己生成，评测就变成同义反复。
+#
+# `providers` 为空表示交给注册表的全部来源；写死的用于验证指定平台路径。
+# `tags` 用来在报告里分组统计，不参与评分。
+
+version: 1
+
+questions:
+  - id: q01
+    text: "小游戏后端，主要中国大陆玩家，初期 100 人同时在线，预算 100 元/月以内"
+    tags: [budget, game]
+  - id: q02
+    text: "2核4G、100GB ESSD、5Mbps 带宽，哪家便宜"
+    tags: [spec, compare]
+  - id: q03
+    text: "同规格包月和包年价格对比一下"
+    tags: [billing_cycle]
+  - id: q04
+    text: "超额流量哪家更贵"
+    tags: [traffic]
+  - id: q05
+    text: "哪些价格需要登录才能看到"
+    tags: [login_gate]
+  - id: q06
+    text: "哪些套餐不支持降配"
+    tags: [constraints]
+  - id: q07
+    text: "哪个平台适合做实时对战后端"
+    tags: [scenario, network]
+  - id: q08
+    text: "哪些活动价有新人资格或限购条件"
+    tags: [promo]
+  - id: q09
+    text: "2核2G 预算 50 元/月以内"
+    tags: [budget, low]
+  - id: q10
+    text: "4核8G，预算 300 元/月，需要固定带宽"
+    tags: [spec, bandwidth]
+  - id: q11
+    text: "腾讯云和阿里云的轻量应用服务器哪个更划算"
+    tags: [compare, lightweight]
+  - id: q12
+    text: "我只想要腾讯云，2核2G，越便宜越好"
+    providers: [tencent]
+    tags: [single_provider, budget]
+  - id: q13
+    text: "只看阿里云轻量，预算 60 元/月以内"
+    providers: [aliyun]
+    tags: [single_provider, lightweight]
+  - id: q14
+    text: "网站建站用，2核2G 够不够，哪家便宜"
+    tags: [scenario, website]
+  - id: q15
+    text: "预算 100 元/月，要无限流量"
+    tags: [budget, traffic]
+  - id: q16
+    text: "有没有 1 核 1G 的超低价套餐"
+    tags: [low]
+  - id: q17
+    text: "腾讯云 CVM 和轻量应用服务器有什么区别，同价位怎么选"
+    tags: [compare, product_line]
+  - id: q18
+    text: "8核16G 预算 1000 元/月"
+    tags: [spec, high]
+  - id: q19
+    text: "数据库型套餐，内存要大，预算 500 元/月"
+    tags: [spec, high, scenario]
+  - id: q20
+    text: "预算没想好，先看看 2 核的都有哪些"
+    tags: [no_budget]
+  - id: q21
+    text: "香港地域的轻量服务器多少钱"
+    tags: [region, hk]
+  - id: q22
+    text: "哪些套餐的系统盘是 SSD"
+    tags: [storage]
+  - id: q23
+    text: "带宽 5Mbps 以上、预算 200 元/月以内的有哪些"
+    tags: [bandwidth, budget]
+  - id: q24
+    text: "帮我比较腾讯云的入门型和锐驰型"
+    tags: [compare, sku]
+  - id: q25
+    text: "预算 800 元/年，能买到几核几G"
+    tags: [budget, yearly]
+  - id: q26
+    text: "哪些套餐标注了询价中"
+    tags: [price_on_request]
+  - id: q27
+    text: "我要最低价，配置不限"
+    tags: [budget, any_spec]
+  - id: q28
+    text: "活动价和官网标价差多少"
+    tags: [promo, price_diff]
+  - id: q29
+    text: "2核4G 无限流量，预算 150 元/月"
+    tags: [spec, traffic, budget]
+  - id: q30
+    text: "帮我选一个能跑小游戏后端、又不太贵、以后还能升配的方案"
+    tags: [scenario, elasticity]

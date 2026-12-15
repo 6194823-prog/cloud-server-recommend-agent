@@ -1,0 +1,56 @@
+# ---- 密钥与本地配置（绝对不能进版本库）----
+.env
+.env.local
+*.env
+
+# ---- 运行产物：证据库、数据库、导出的报告 ----
+# 这些是可再生成的：删掉重跑一次就有了，提交进来只会让仓库变成几十 MB 的垃圾场。
+data/
+# 重跑/清缓存前的 data 目录备份，只在本地留着用于对照
+data_before_rerun*/
+data_old_*/
+*.sqlite3
+*.sqlite
+*.db
+
+# 导出的报告与画廊（含内嵌截图，单个文件可达 16 MB）
+# 注意：这里不能写裸的 *.html —— 那会把 cloud_advisor/web/index.html 一起排除，
+# 结果是仓库里没有界面，克隆下来打开 8080 端口只会看到 404。
+# 所以只按"导出目录"和"报告命名"排除，再显式放行应用自身的页面。
+data/**/*.html
+build/**/*.html
+report*.html
+*-gallery.html
+*.pdf
+*.csv
+!tests/**/*.csv
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---- Playwright / 浏览器缓存 ----
+.playwright/
+ms-playwright/
+
+# ---- 编辑器与系统 ----
+.vscode/
+.idea/
+*.swp
+*.log
+.DS_Store
+Thumbs.db

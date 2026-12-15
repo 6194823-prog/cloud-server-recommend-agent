@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: 不变量测试（Python ${{ matrix.python-version }}）
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      # 故意不装 playwright：CI 里跑的是 fixture 模式与规则抽取，
+      # 不联网也不碰浏览器。装了反而让 CI 变慢、变脆。
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 单元测试（不变量）
+        run: python -m unittest discover -s tests -p "test_cloud_advisor.py" -v
+
+      - name: 登录门槛五场景验收
+        run: python -m cloud_advisor.cli scenarios
+
+      - name: 黄金问题集评测（过程指标）
+        run: python -m cloud_advisor.cli eval
+
+      # 离线端到端：用样本页跑通"研究 → 报告"，不联网、不调模型
+      - name: 离线端到端
+        run: |
+          python -m cloud_advisor.cli research "2核4G，预算 100 元/月以内" --fixture --no-llm --out build/smoke.md --html
+          python -m cloud_advisor.cli evidence --limit 3 --out build/gallery.html

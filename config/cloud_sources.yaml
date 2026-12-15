@@ -1,0 +1,209 @@
+# 官方来源注册表
+#
+# 规则（设计文档第 6 章）：
+#   1. 只允许访问本表登记的官方域名。
+#   2. 记录实际最终 URL，不依赖硬编码的深层链接。
+#   3. 官网改版时只更新对应适配器，不动代码逻辑。
+#
+# `login_expected` 不是猜测值，而是「这一层页面通常要求登录」的经验标注：
+#   false = 公开页，可以直接核验价格
+#   true  = 官方购买/结算页，公开抓取只能拿到入口，价格必须由 notice 告知
+#
+# 只写设计文档明确给出的 URL。没有把握的深层链接一律 resolve_at_runtime，
+# 由产品页现场解析——凭空编出来的深层链接会 404，那比「未解析」更糟。
+
+version: 1
+
+providers:
+  tencent:
+    display_name: 腾讯云
+    allowed_domains:
+      - cloud.tencent.com
+      - buy.cloud.tencent.com
+    # 厂商级兜底入口。正常情况下按产品取下面的 purchase_entry，
+    # 只有产品没配时才回退到这里。
+    purchase_entry: https://buy.cloud.tencent.com/cvm
+    products:
+      cvm:
+        display_name: 云服务器 CVM
+        family: cloud_vm
+        # 已实测：200，302 到 cloud.tencent.com/login —— 即"需登录核验"类入口，
+        # 公开抓取只能拿到登录墙，价格必须走 notice 告知。
+        purchase_entry: https://buy.cloud.tencent.com/cvm
+        routes:
+          - kind: product
+            url: https://cloud.tencent.com/product/cvm
+            login_expected: false
+          - kind: purchase
+            url: https://buy.cloud.tencent.com/cvm
+            login_expected: true
+      lighthouse:
+        display_name: 轻量应用服务器 Lighthouse
+        family: lightweight
+        # 产品定位：面向个人开发者与低负载建站，不是企业生产系统的首选。
+        # 这是工程判断（依据官方产品页的自我定位），不是官网标价事实。
+        positioning: individual
+        # 已实测：200，302 到登录页。存在且指向正确产品，与 cvm 购买页不是一个入口。
+        purchase_entry: https://buy.cloud.tencent.com/lighthouse
+        routes:
+          - kind: product
+            url: https://cloud.tencent.com/product/lighthouse
+            login_expected: false
+          - kind: pricing_doc
+            url: https://cloud.tencent.com/document/product/1207/73452
+            login_expected: false
+          - kind: billing_doc
+            url: https://cloud.tencent.com/document/product/1207/44368
+            login_expected: false
+          - kind: purchase_doc
+            url: https://cloud.tencent.com/document/product/1207/44580
+            login_expected: false
+          - kind: faq
+            url: https://cloud.tencent.com/document/product/1207/44569
+            login_expected: false
+          # 已实测：200，公开可抓，标题「轻量应用服务器特惠活动…」。
+          # 活动价必须与列表价分开存，所以它单独作为 promo 来源。
+          - kind: promo
+            url: https://cloud.tencent.com/act/pro/lighthouse
+            login_expected: false
+
+  aliyun:
+    display_name: 阿里云
+    allowed_domains:
+      - aliyun.com
+      - help.aliyun.com
+    purchase_entry: https://www.aliyun.com/product/swas
+    products:
+      ecs:
+        display_name: 云服务器 ECS
+        family: cloud_vm
+        # 已实测：200，302 到 account.aliyun.com/login —— 真实 ECS 购买入口。
+        purchase_entry: https://ecs-buy.aliyun.com/
+        routes:
+          - kind: product
+            url: https://www.aliyun.com/product/ecs
+            login_expected: false
+          - kind: pricing_doc
+            url: https://www.aliyun.com/price/detail
+            login_expected: false
+          # 已实测：200，标题「价格计算器-阿里云」。规格与计费口径的官方依据。
+          - kind: pricing_doc
+            url: https://www.aliyun.com/price/product
+            login_expected: false
+      swas:
+        display_name: 轻量应用服务器 SWAS
+        family: lightweight
+        # 产品定位：个人开发者与低负载建站，企业生产系统需另行评估备份与 SLA。
+        positioning: individual
+        # 轻量的独立购买域名 swas-buy.aliyun.com 实测连接被拒（不存在/不可达），
+        # 因此不注册该链接，退回产品页作为入口——编造一个打不开的购买链接
+        # 比"指向产品页"更糟：用户点进去会以为官网坏了。
+        purchase_entry: https://www.aliyun.com/product/swas
+        routes:
+          - kind: product
+            url: https://www.aliyun.com/product/swas
+            login_expected: false
+          - kind: billing_doc
+            url: https://help.aliyun.com/zh/simple-application-server/product-overview/overview
+            login_expected: false
+          - kind: faq
+            url: https://help.aliyun.com/zh/simple-application-server/support/faq
+            login_expected: false
+          - kind: pricing_doc
+            url: https://www.aliyun.com/price/detail
+            login_expected: false
+
+# 第二阶段：以下三条来源已于 2026-12-13 现场实测（见注释里的实测结果），
+# 不是占位。抽取质量尚未通过第 13.4 节验收，因此先启用但不计入第一阶段验收。
+  huaweicloud:
+    display_name: 华为云
+    enabled: true
+    allowed_domains:
+      - huaweicloud.com
+      - support.huaweicloud.com
+    # 未找到可独立登记的购买域名（购买按钮在产品页内跳转），
+    # 因此购买入口就指向产品页。这不理想但诚实：编一个 console 深链会 404。
+    purchase_entry: https://www.huaweicloud.com/product/ecs.html
+    products:
+      ecs:
+        display_name: 云服务器 ECS
+        family: cloud_vm
+        purchase_entry: https://www.huaweicloud.com/product/ecs.html
+        routes:
+          # 实测：浏览器渲染后正文 3372 字、含 18 处价格/规格关键词。
+          # 纯 HTTP 抓到的只是 24KB 空壳（正文 0 字），必须走 Playwright。
+          - kind: product
+            url: https://www.huaweicloud.com/product/ecs.html
+            login_expected: false
+          # 实测：渲染后有 4 个表格，但正文里没有公开价格文本——
+          # 它是价格计算器外壳，价格要靠交互计算。登记为辅助来源，
+          # 抽取预期偏低，不能把它当成"华为云没有公开价"的证据。
+          - kind: pricing_doc
+            url: https://www.huaweicloud.com/pricing.html
+            login_expected: false
+          # 注意：support.huaweicloud.com/ecs/index.html 实测返回
+          # "Security Verification" 人机验证页。按设计文档 12 章禁止绕过验证，
+          # 因此不登记该来源，也不做任何尝试性绕过。
+
+  volcengine:
+    display_name: 火山引擎
+    enabled: true
+    allowed_domains:
+      - volcengine.com
+      - docs.volcengine.com
+    purchase_entry: https://www.volcengine.com/product/ecs
+    products:
+      ecs:
+        display_name: 云服务器 ECS
+        family: cloud_vm
+        purchase_entry: https://www.volcengine.com/product/ecs
+        routes:
+          # 实测：渲染后正文 3722 字，含 9 处关键词。
+          - kind: product
+            url: https://www.volcengine.com/product/ecs
+            login_expected: false
+          # 实测：服务端渲染，纯 HTTP 就能拿到 18356 可见字符，标题「云服务器-火山引擎」。
+          # 这是本轮探测里质量最高的一份官方文档，优先当价格/规格依据。
+          - kind: pricing_doc
+            url: https://docs.volcengine.com/docs/ecs?lang=zh
+            login_expected: false
+          # 实测：200，标题「火山引擎-你的AI云」，正文偏薄，作补充。
+          - kind: pricing_doc
+            url: https://www.volcengine.com/pricing
+            login_expected: false
+          # 实测：这才是 ECS 真正的定价表入口，表头为
+          # 「实例规格 / vCPU / 内存(GiB) / 按量计费(小时)」。
+          # 但表行需要交互才填充，且正文只有「当前您处于未登录状态，
+          # 如需获取更准确的价格可前往登录」与「￥0」——价格在登录后。
+          # 因此登记为公开可抓（能拿到页面与截图）但价格需登录核验：
+          # 抽取出 0 条是正确结果，报告会据此发出「需登录核验」告知。
+          - kind: pricing_doc
+            url: https://www.volcengine.com/pricing?product=ecs&tab=1
+            login_expected: false
+
+  baidu:
+    display_name: 百度智能云
+    enabled: true
+    allowed_domains:
+      - cloud.baidu.com
+    purchase_entry: https://cloud.baidu.com/product/bcc.html
+    products:
+      bcc:
+        display_name: 云服务器 BCC
+        family: cloud_vm
+        purchase_entry: https://cloud.baidu.com/product/bcc.html
+        routes:
+          # 实测：渲染后正文 7555 字、1 个表格、28 处关键词——三家新平台里最能出货的。
+          - kind: product
+            url: https://cloud.baidu.com/product/bcc.html
+            login_expected: false
+          # 实测：product-price/bcc.html 会 302 到 price/calculator?product=bcc&activeTab=1，
+          # 标题「价格计算器-百度智能云」。登记跳转后的规范地址。
+          # 注意 /pricing/index.html 与 /pricing/calculator.html 实测均为 404，不登记。
+          - kind: pricing_doc
+            url: https://cloud.baidu.com/price/calculator?product=bcc&activeTab=1
+            login_expected: false
+          # 实测：200，正文 3380 字符，标题「云服务器-百度智能云」。
+          - kind: billing_doc
+            url: https://cloud.baidu.com/doc/BCC/index.html
+            login_expected: false
